@@ -35,9 +35,11 @@ def loglik(llm, ctx, cont, n_ctx):
     ids = c + t
     llm.reset()
     llm.eval(ids)
-    logits = np.asarray(llm.scores[: len(ids)], dtype=np.float64)
-    lp = logits - (logits.max(-1, keepdims=True) + np.log(np.exp(logits - logits.max(-1, keepdims=True)).sum(-1, keepdims=True)))
-    return sum(lp[len(c) - 1 + i, tok] for i, tok in enumerate(t)), len(cont)
+    # 정답 토큰을 예측하는 위치의 logits만 log-softmax (전체 시퀀스×vocab 계산은 느림)
+    rows = np.asarray(llm.scores[len(c) - 1 : len(ids) - 1], dtype=np.float64)
+    m = rows.max(-1, keepdims=True)
+    lp = rows - (m + np.log(np.exp(rows - m).sum(-1, keepdims=True)))
+    return sum(lp[i, tok] for i, tok in enumerate(t)), len(cont)
 
 
 def main():
