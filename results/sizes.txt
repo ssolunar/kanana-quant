@@ -1,0 +1,2 @@
+-rw-r--r-- 1 root root 2588565312 Dec 15 12:32 kanana-2-1.3b-instruct-f16.gguf
+-rw-r--r-- 1 root root  853662560 Dec 15 12:33 Kanana-2-1.3b-instruct-Q4_K_M.gguf

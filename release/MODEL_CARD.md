@@ -19,49 +19,76 @@ tags:
 
 **Powered by Kanana**
 
-[kakaocorp/kanana-2-1.3b-instruct](https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct)를
-llama.cpp로 **Q4_K_M(4bit) GGUF** 양자화한 모델입니다. 온디바이스(모바일) 추론용으로 제작되었습니다.
+A **Q4_K_M (4-bit) GGUF** quantization of
+[kakaocorp/kanana-2-1.3b-instruct](https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct),
+made with llama.cpp for on-device (mobile) inference.
 
-## 수정 내역 (Modifications)
+Pipeline and evaluation code: [github.com/ssolunar/kanana-quant](https://github.com/ssolunar/kanana-quant)
 
-- 원본 BF16 가중치를 GGUF f16으로 변환 후 `llama-quantize`로 Q4_K_M 양자화
-- llama.cpp가 `Kanana2Tiny` 아키텍처를 지원하지 않아, config의 아키텍처를 `Qwen3ForCausalLM`으로
-  매핑하여 변환함 (가중치 자체는 원본 그대로)
-- 양자화 수행: ssolunar, 2026-09
+## Modifications
 
-### ⚠️ 아키텍처 매핑에 따른 제약
+- Converted the original BF16 weights to GGUF f16, then quantized to Q4_K_M with `llama-quantize`
+- llama.cpp does not support the `Kanana2Tiny` architecture, so the config was remapped to
+  `Qwen3ForCausalLM` for conversion (the weights themselves are unchanged)
+- Quantized by ssolunar, 2026-09
 
-원본 모델의 SWA(sliding window attention, window 1024) 레이어 배치와 full-attention 레이어의
-YaRN rope 설정이 변환 과정에서 제거되고 전 레이어 full attention + 기본 rope로 동작합니다.
+### ⚠️ Limitations from the architecture mapping
 
-- **~1024 토큰 이내 대화: 원본과 수학적으로 동일**
-- **컨텍스트 4096 이하 사용 권장** (`-c 4096`) — 그 이상에서는 원본 대비 품질 저하 가능
-- 짧은 대화 위주의 온디바이스 챗봇 용도에 적합
+The original model's SWA (sliding window attention, window 1024) layer layout and the YaRN rope
+settings of its full-attention layers are removed during conversion; every layer runs full
+attention with default rope.
 
-## 파일
+- **Conversations within ~1024 tokens: mathematically identical to the original**
+- **Use a context of 4096 or less** (`-c 4096`) — quality may degrade beyond that compared to the original
+- Well suited to short-turn on-device chatbots
 
-| 파일 | 양자화 | 크기(약) |
+## Evaluation (f16 vs Q4_K_M)
+
+Both GGUFs are scored with the same llama.cpp build and the same prompts, isolating the loss
+from quantization alone. Measured on Google Colab (NVIDIA T4), llama.cpp build `603610e`.
+KoBEST: 0-shot, full test splits.
+
+| Metric | f16 | Q4_K_M | Change |
+|---|---|---|---|
+| File size | 2.59 GB | 0.85 GB | **−67%** |
+| Prompt processing pp512 (tok/s, T4) | 5849 | 5499 | −6% |
+| Token generation tg128 (tok/s, T4) | 68.3 | 151.0 | **×2.2** |
+| Perplexity, Korean (BoolQ paragraphs, c=512) | 23.12 | 25.51 | +10.3% |
+| Perplexity, wikitext-2 (c=512) | 19.02 | 20.95 | +10.2% |
+| KoBEST BoolQ acc (n=1404) | 78.4 | 76.9 | −1.5 pp |
+| KoBEST COPA acc (n=1000) | 74.3 | 74.1 | −0.2 pp |
+| KoBEST HellaSwag acc_norm (n=500) | 55.6 | 57.8 | +2.2 pp |
+| KoBEST SentiNeg acc (n=397) | 93.2 | 82.1 | **−11.1 pp** |
+
+Korean comprehension and reasoning (BoolQ, COPA, HellaSwag) stay within noise, but sentiment classification
+with negation (SentiNeg) drops by 11 pp. Re-validate tasks that hinge on a small probability gap between
+labels before relying on this quantization. Full discussion and limitations:
+[github.com/ssolunar/kanana-quant](https://github.com/ssolunar/kanana-quant#evaluation-results-f16-vs-q4_k_m).
+
+## Files
+
+| File | Quantization | Size (approx.) |
 |---|---|---|
 | Kanana-2-1.3b-instruct-Q4_K_M.gguf | Q4_K_M | ~0.85GB |
 
-## 사용 방법
+## Usage
 
-llama.cpp / Ollama / LM Studio / PocketPal 등 GGUF 호환 런타임에서 로드:
+Load in any GGUF runtime (llama.cpp / Ollama / LM Studio / PocketPal, ...):
 
 ```
-llama-cli -m Kanana-2-1.3b-instruct-Q4_K_M.gguf -cnv
+llama-cli -m Kanana-2-1.3b-instruct-Q4_K_M.gguf -cnv -c 4096
 ```
 
-Galaxy S20 FE(6GB RAM)급 기기에서 CPU 추론으로 동작 확인됨. <!-- 실측 후 tok/s 기입 -->
+Verified to run with CPU inference on a Galaxy S20 FE (6GB RAM) class device. <!-- add measured tok/s -->
 
-## 라이선스 및 사용 제한
+## License and usage restrictions
 
-이 모델은 **Kanana Open License Agreement**의 파생 모델(Derivative Work)입니다.
+This model is a Derivative Work under the **Kanana Open License Agreement**.
 
-- 전문: 동봉된 [LICENSE](./LICENSE) 파일 참조
-- 사용 시 KAKAO의 **Guidelines For Responsible AI**(금지 사용 정책)가 적용되며,
-  재배포 시 후속 사용자에게 동일한 제한이 적용됨을 고지해야 합니다.
-- API/클라우드 서비스 제공, SI/온프레미스 납품, **온디바이스 임베드 제품의 제3자 제공**은
-  KAKAO의 별도 상업 라이선스가 필요할 수 있습니다 (License §4.1).
+- Full text: see the bundled [LICENSE](./LICENSE) file
+- Use is subject to KAKAO's **Guidelines For Responsible AI** (prohibited use policy), and anyone
+  redistributing must notify downstream users that the same restrictions apply.
+- Offering it as an API/cloud service, delivering it via SI/on-premise, or **providing an on-device
+  product that embeds it to third parties** may require a separate commercial license from KAKAO (License §4.1).
 
 Copyright © KAKAO Corp. All Rights Reserved.
