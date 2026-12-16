@@ -44,6 +44,6 @@ echo "=== [4/5] Q4_K_M 양자화 ==="
 
 echo "=== [5/5] 스모크 테스트 ==="
 ./llama.cpp/build/bin/llama-cli -m Kanana-2-1.3b-instruct-Q4_K_M.gguf \
-    -p "안녕하세요, 자기소개 해주세요." -n 128 --temp 0.7 -c 4096
+    -p "안녕하세요, 자기소개 해주세요." -n 128 --temp 0.7 -c 4096 -st  # -st: 한 번 응답 후 종료
 
 ls -lh "$WORK_DIR"/*.gguf
